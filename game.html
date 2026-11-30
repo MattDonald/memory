@@ -86,7 +86,7 @@
   --mg-sheet-shadow:8px;                  /* how far the dithered shadow sits down and right */
   --mg-sheet-border:var(--mg-px);         /* border thickness */
   position:fixed; inset:auto var(--mg-sheet-gap) calc(var(--mg-sheet-gap) + env(safe-area-inset-bottom,0px)) var(--mg-sheet-gap); margin:0; border:0;
-  width:auto; max-width:none; max-height:none; overflow:visible;
+  width:auto; max-width:none; max-height:200px; overflow:visible;
   height:max(140px, calc(33.34vh - 2 * var(--mg-sheet-gap) - env(safe-area-inset-bottom,0px)), var(--mg-head-need, 0px)); height:max(140px, calc(33.34dvh - 2 * var(--mg-sheet-gap) - env(safe-area-inset-bottom,0px)), var(--mg-head-need, 0px));   /* the bottom third, or taller if the talking head needs it */
   background:none; color:var(--mg-bg);    /* the box is the page colours swapped */
   text-align:left; font:inherit; -webkit-user-select:none; user-select:none; cursor:pointer;
