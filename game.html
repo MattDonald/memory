@@ -1,7 +1,3 @@
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body>
 <!-- 1-BIT: two tones, pixel-stepped shapes and motion, pixel font.
      HOMEPAGE for a Readymag Code widget: paste all of this into the Widget code box.
      It is the whole page (name, game, popups), so dark mode covers everything.
@@ -9,6 +5,10 @@
      and the sound banks (BANKS list in the script).
      FULLSCREEN (top of the script) = true: covers the whole screen, whatever size the widget is. Put the widget on its own page.
      Colours (set once, in the PALETTE block at the top of the stylesheet): light = orange background, off-white everything else, the inverse colour where a pad covers the name. Dark = off-black background, orange text and icons, pads as in light. Dark mode follows the device. -->
+<!-- OPTIMISED BUILD. What changed, in short:
+     audio:   patterns are scheduled on the audio clock (tight against the metronome), the audio context wakes on the first touch/key anywhere, taps are judged by the event's own timestamp, shared samples load and decode once
+     layout:  pad search no longer forces a layout on every try, pads re-scatter on resize/rotate in any game state, touch pads never shrink below 44px, small-screen rules keep the top row and game bar from overflowing, dvh units and a width fix for fullscreen
+     jank:    the reel, the count-in numeral and the wipe cache their expensive pixel work, the name-reveal loop idles when nothing can change, the talking head loads when idle -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
 <style>
@@ -20,7 +20,7 @@
   --mg-font: 'Tiny5', 'Courier New', monospace;   /* the font for everything (Tiny5 is loaded by the <link> at the top) */
   --mg-font-name: var(--mg-font);          /* a different font just for the name (mattdonald): see the NAME FONT note below */
   --mg-size-base: 16px;                    /* base size: every em size below is relative to this */
-  --mg-size-h1: clamp(1.5em, 10vw, 7em);   /* h1: mattdonald (also the size of the big text that wipes across at the start) */
+  --mg-size-h1: clamp(1.5em, min(10vw, 16vh), 7em);   /* h1: mattdonald (also the size of the big text that wipes across at the start) */
   --mg-size-h2: 1em;                       /* h2: always creating */
   --mg-size-h3: 1.1em;                     /* h3: about / how to play, inside the sheets */
   --mg-size-nav: 1em;                      /* about / how to play, top right */
@@ -51,11 +51,12 @@
   --mg-notch:polygon(0 var(--mg-px), var(--mg-px) var(--mg-px), var(--mg-px) 0, calc(100% - var(--mg-px)) 0, calc(100% - var(--mg-px)) var(--mg-px), 100% var(--mg-px), 100% calc(100% - var(--mg-px)), calc(100% - var(--mg-px)) calc(100% - var(--mg-px)), calc(100% - var(--mg-px)) 100%, var(--mg-px) 100%, var(--mg-px) calc(100% - var(--mg-px)), 0 calc(100% - var(--mg-px)));   /* a rectangle with its corners notched */
   position:relative; width:100%; height:100%; min-height:300px; overflow:hidden; background:var(--mg-bg);
   display:flex; flex-direction:column; color:var(--mg-fg); font:var(--mg-size-base)/1.3 var(--mg-font); text-align:center;
-  -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; touch-action:manipulation; -webkit-text-size-adjust:100%; text-size-adjust:100%; -webkit-touch-callout:none;
   font-weight:400; font-synthesis:none; -webkit-font-smoothing:none; font-smooth:never; text-rendering:optimizeSpeed; isolation:isolate; }
 #memgame[data-theme="light"] { color-scheme:light; }
 #memgame[data-theme="dark"] { color-scheme:dark; }
-#memgame.mg-full { position:fixed; left:0; top:0; width:100vw; height:100vh; height:100dvh; min-height:0; z-index:2147483000;
+@supports (height:100dvh) { #memgame { --mg-count-size:100dvh; } }   /* the count-in numeral follows the visible screen, not the one with the browser bars hidden */
+#memgame.mg-full { position:fixed; left:0; top:0; right:0; width:auto; height:100vh; height:100dvh; min-height:0; z-index:2147483000;
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
   touch-action:none; overscroll-behavior:contain; }
 #memgame, #memgame * { box-sizing:border-box; }
@@ -260,6 +261,20 @@
 #mg-bottom #mg-status { justify-self: start; }
 #mg-bottom #mg-controls { justify-self: end; }
 #mg-bottom #mg-round, #mg-bottom #mg-chances, #memgame #mg-bottom button.mg-icon { color: var(--mg-bg); }   /* off-white bar, orange icons and text (in dark mode: orange bar, black icons) */
+/* ---- small screens: the top row and the game bar must never overflow, so icons and padding tighten ---- */
+@media (max-width: 420px) {
+  #memgame { --mg-icon-size:28px; }
+  #memgame #mg-bottom { --mg-icon-gap:8px; --mg-gap-lives:5px; }
+  #memgame .mg-link { padding-left:.7em; padding-right:.7em; }
+  #mg-nav { gap:.4em; }
+  #mg-top { gap:.5em; padding-left:.75em; padding-right:.75em; }
+  #memgame.mg-ingame #mg-bottom { padding:.45em .5em; }
+}
+@media (max-width: 350px) {
+  #memgame { --mg-icon-size:24px; --mg-size-round:.9em; }
+  #memgame #mg-bottom { --mg-icon-gap:6px; --mg-gap-lives:4px; }
+  #memgame.mg-ingame #mg-bottom { padding:.4em .4em; }
+}
 </style>
 <div id="memgame">
 <div id="mg-top">
@@ -378,10 +393,10 @@
   //   pads            how many of the bank's pads are in play (a new pad appears as the rounds rise); a bank with fewer samples uses them all
   // ---------------------------------------------------------------------
   const BAR_BEATS = 4;
-  const LEVELS = [
-    { durations: [1, 1, 0.5],               minNotes: 4, maxNotes: 5,  pads: 4 },
-    { durations: [1, 0.5, 0.5, 0.25],       minNotes: 5, maxNotes: 7,  pads: 5 },
-    { durations: [1, 0.5, 0.5, 0.25, 0.25], minNotes: 7, maxNotes: 10, pads: 6 }
+  const LEVELS=[
+    {durations:[1,1,0.5],          minNotes:4, maxNotes:5,  pads:4},
+    {durations:[1,1,0.5,0.25],     minNotes:5, maxNotes:7,  pads:5},
+    {durations:[1,1,0.5,0.5,0.25], minNotes:7, maxNotes:10, pads:6}
   ];
 
   // ---------------------------------------------------------------------
@@ -407,22 +422,57 @@
   // Every bank needs working links: pads play only your samples.
   // ---------------------------------------------------------------------
   const BANKS = [
-    { title: 'dust palace', link: '', bpm: 120, choke: 0, keys: ['a', 's', 'd', 'f', 'g', 'h'],
-      weights: [3, 2, 3, 2, 1, 1], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
-      'https://mattdonald.github.io/memory/808Distort_Kick1.wav',
-      'https://mattdonald.github.io/memory/808Distort_Snare1.wav',
-      'https://mattdonald.github.io/memory/808Distort_Hat1.wav',
-      'https://mattdonald.github.io/memory/808Distort_Clap1.wav',
-      'https://mattdonald.github.io/memory/808Spring_Clap1.wav',
-      'https://mattdonald.github.io/memory/808Spring_Clave1.wav'
-    ]},
-    { title: 'dust', link: '', bpm: 100, keys: ['a', 's', 'd', 'f'],
-      weights: [3, 2, 3, 2], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
-      'https://mattdonald.github.io/memory/808Distort_Kick1.wav',
-      'https://mattdonald.github.io/memory/808Distort_Snare1.wav',
-      'https://mattdonald.github.io/memory/808Spring_Clap1.wav',
-      'https://mattdonald.github.io/memory/808Spring_Clave1.wav'
-    ]}
+    { title: 'dustpalace_dp002', link: 'https://shop.dust-palace.com/products/dp002-808', bpm: 120, choke: 0, keys: ['a', 's', 'e', 't', 'h', 'j'],
+  weights: [3, 2, 2, 2, 2, 0], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
+  'https://mattdonald.github.io/memory/dustpalace_dp002_808/001.wav',
+  'https://mattdonald.github.io/memory/dustpalace_dp002_808/002.wav',
+  'https://mattdonald.github.io/memory/dustpalace_dp002_808/003.wav',
+  'https://mattdonald.github.io/memory/dustpalace_dp002_808/004.wav',
+  'https://mattdonald.github.io/memory/dustpalace_dp002_808/005.wav',
+  'https://mattdonald.github.io/memory/dustpalace_dp002_808/006.wav'
+]},
+{ title: 'subphatty', link: '', bpm: 100, choke: 0, keys: ['a', 's', 'e', 't', 'u', 'j'],
+  weights: [3, 2, 0, 2, 0, 1], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
+  'https://mattdonald.github.io/memory/subphatty/001.wav',
+  'https://mattdonald.github.io/memory/subphatty/002.wav',
+  'https://mattdonald.github.io/memory/subphatty/003.wav',
+  'https://mattdonald.github.io/memory/subphatty/004.wav',
+  'https://mattdonald.github.io/memory/subphatty/005.wav',
+  'https://mattdonald.github.io/memory/subphatty/006.wav'
+]},
+{ title: 'xln_buttereddead', link: 'https://www.xlnaudio.com/black_friday_free_samples', bpm: 85, choke: 0, keys: ['a', 's', 'e', 't', 'u', 'j'],
+  weights: [3, 2, 3, 2, 0, 2], accents: [0, 2, 3, 2], accentChance: [0.9, 0.8, 0.7], files: [
+  'https://mattdonald.github.io/memory/xln_buttereddead/001.wav',
+  'https://mattdonald.github.io/memory/xln_buttereddead/002.wav',
+  'https://mattdonald.github.io/memory/xln_buttereddead/003.wav',
+  'https://mattdonald.github.io/memory/xln_buttereddead/004.wav',
+  'https://mattdonald.github.io/memory/xln_buttereddead/005.wav',
+  'https://mattdonald.github.io/memory/xln_buttereddead/006.wav'
+]},
+{ title: 'touchloops_keyofblue', link: 'https://touchloops.com/products/neo-soul-keys-key-of-blue', bpm: 70, choke: 1, keys: ['y', 'f', 'a', 'w', 's', 'h'],
+  weights: [3, 3, 3, 2, 2, 3], accents: [0, 1, 4, 5], accentChance: [0.9, 0.8, 0.7], files: [
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/001.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/002.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/003.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/004.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/005.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/006.wav'
+]},
+{ title: 'touchloops_keyofblue', link: 'https://touchloops.com/products/neo-soul-keys-key-of-blue', bpm: 60, choke: 1, keys: ['h', 'y', 'w', 'c', 'u'],
+  weights: [2, 3, 2, 3, 3], accents: [4, 1, 2, 2], accentChance: [0.9, 0.8, 0.7], files: [
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/001.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/002.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/003.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/004.wav',
+  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/005.wav'
+]},
+{ title: 'circles_deadvol1', link: 'https://www.circlesaudio.com/libraries/dead-vol-1', bpm: 85, choke: 1, keys: ['a', 'w', 's', 'e'],
+  weights: [3, 2, 1, 2], accents: [0, 1, 2, 3], accentChance: [0.9, 0.8, 0.7], files: [
+  'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/001.wav',
+  'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/002.wav',
+  'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/003.wav',
+  'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/004.wav'
+]}
     // , { title: 'bank 3', link: 'https://...', keys: [...], weights: [...], accents: [...], accentChance: 0.8, files: [ ... ] }
   ];
 
@@ -540,10 +590,16 @@
       if (hit * 2 < SUB * SUB) reelCtx.fillRect(x, y, 1, 1);
     }
   }
+  const reelCache = new Map();   // the slots repeat every 120 degrees, so a turn only has REEL_STEPS / 3 different pictures: each is worked out once (per size and colour), then copied in
   function reelDraw(force) {
     const a = REEL_STEPS ? Math.floor(reelAngle / 360 * REEL_STEPS) * 360 / REEL_STEPS : reelAngle;
     if (!force && a === reelDrawn) return;
-    reelDrawn = a; reelPaint(a);
+    reelDrawn = a;
+    const period = REEL_STEPS && REEL_STEPS % 3 === 0 ? REEL_STEPS / 3 : 0;
+    if (!period) return reelPaint(a);
+    const key = reelN + '|' + getComputedStyle(reelCv).color + '|' + (Math.round(a / 360 * REEL_STEPS) % period), hit = reelCache.get(key);
+    if (hit) reelCtx.putImageData(hit, 0, 0);
+    else { reelPaint(a); reelCache.set(key, reelCtx.getImageData(0, 0, reelN, reelN)); if (reelCache.size > 96) reelCache.delete(reelCache.keys().next().value); }
   }
   function reelSetCells(n) { if (n === reelN && reelCv.width === n) return; reelN = n; reelCv.width = n; reelCv.height = n; reelDraw(true); }
   function reelLoop(ts) {
@@ -576,7 +632,7 @@
     gameRoot.style.setProperty('--mg-ipx', B.intro + 'px');
     gameRoot.classList.add('mg-intro', 'mg-preload'); introSet(0);
     setTimeout(() => gameRoot.classList.remove('mg-intro', 'mg-i2', 'mg-preload'), 8000);   // failsafe: the page is never left hidden
-    Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 1500))]).then(() => {
+    Promise.race([document.fonts ? Promise.all([document.fonts.load('16px Tiny5').catch(() => {}), document.fonts.ready]) : Promise.resolve(), new Promise(r => setTimeout(r, 1500))]).then(() => {   // (asks for the font now, so the intro doesn't start on the fallback and jump)
       alignLink(true);                                              // fonts are in and nothing has moved yet: set the link's final position now, so it only ever slides in to where it stays
       let k = 0;
       (function step() {
@@ -632,29 +688,37 @@
   const pads = Array.from({ length: MAX_PADS }, (_, i) => {
     const b = document.createElement('button');
     b.className = 'mg-pad';
-    b.addEventListener('pointerdown', () => onPad(i));
+    b.addEventListener('pointerdown', e => onPad(i, e.timeStamp));
     const sh = document.createElement('i'); sh.className = 'mg-shadow'; padsEl.appendChild(sh); b._shadow = sh;   // a dithered drop shadow under each pad
     padsEl.appendChild(b);
     return b;
   });
 
   function getCtx() {
-    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === 'suspended') ctx.resume();
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); }
+    }
+    if (ctx.state !== 'running' && ctx.state !== 'closed') { try { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }   // 'suspended', or iOS's 'interrupted'
     return ctx;
   }
 
   // ---- sample loading ----
+  const sampleCache = new Map();   // url -> promise of its decoded buffer: a file used by two banks is fetched and decoded once
+  function loadSample(url) {
+    let p = sampleCache.get(url);
+    if (!p) {
+      p = fetch(url)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(ab => new Promise((ok, no) => { const d = getCtx().decodeAudioData(ab, ok, no); if (d && d.catch) d.catch(no); }))   // (the callback form too, for older Safari)
+        .catch(() => { console.warn('sample failed to load:', url); sampleCache.delete(url); return null; });   // that pad stays silent
+      sampleCache.set(url, p);
+    }
+    return p;
+  }
   function ensureBank(b) {
     if (b === null) return Promise.resolve();
-    if (!bankPromises[b]) {
-      bankPromises[b] = Promise.all(BANKS[b].files.map(url =>
-        fetch(url)
-          .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-          .then(ab => getCtx().decodeAudioData(ab))
-          .catch(() => { console.warn('sample failed to load:', url); return null; })   // that pad stays silent
-      )).then(bufs => { bankBuffers[b] = bufs; });
-    }
+    if (!bankPromises[b]) bankPromises[b] = Promise.all(BANKS[b].files.map(loadSample)).then(bufs => { bankBuffers[b] = bufs; });
     return bankPromises[b];
   }
 
@@ -673,14 +737,14 @@
   // ---- sound ----
   const CHOKE_FADE_MS = 5;      // how quickly a choked sample fades out when the next one cuts it off
   let chokeVoice = null;        // the sample still sounding in a choke bank
-  function tone(i) {
+  function tone(i, when) {     // when: an audio-clock time to start at (a pattern is handed to the audio clock up front, so it stays in time with the metronome); left out = now
     const buf = currentBank !== null && bankBuffers[currentBank] && bankBuffers[currentBank][i];
     if (!buf) return;           // bank still loading, or this file failed to load
     const c = getCtx();
     const choke = !!BANKS[currentBank].choke;   // choke 1: this sample cuts off the one before it. choke 0: samples play in full
     const src = c.createBufferSource();
     src.buffer = buf;
-    const t = c.currentTime, end = t + buf.duration, f = Math.min(END_FADE_MS / 1000, buf.duration / 2);
+    const t = Math.max(when || 0, c.currentTime), end = t + buf.duration, f = Math.min(END_FADE_MS / 1000, buf.duration / 2);
     let out = c.destination;
     if (choke) {
       if (chokeVoice) {          // the one still sounding: a quick fade, then stop
@@ -794,6 +858,15 @@
   }
 
   const ac = new AbortController(), signal = ac.signal;   // lets destroy() remove the document-level listeners
+  // The audio context wakes on the very first touch or key anywhere (not just on a pad), so the first real hit has no start-up delay.
+  let silenced = false;
+  const unlockEvents = ['pointerdown', 'touchend', 'keydown'];
+  function unlockAudio() {
+    const c = getCtx();
+    if (!silenced) { silenced = true; try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) {} }   // iOS wants a sound played inside the gesture
+    if (c.state === 'running') unlockEvents.forEach(ev => document.removeEventListener(ev, unlockAudio, true));
+  }
+  unlockEvents.forEach(ev => document.addEventListener(ev, unlockAudio, { capture: true, passive: true, signal }));
   document.addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !stageEl.isConnected || state === 'transition' || gameRoot.classList.contains('mg-preload') || document.querySelector('#memgame dialog[open]')) return;
     const t = e.target;   // leave typing elsewhere on the page alone
@@ -805,7 +878,7 @@
     }
     const i = keysFor(currentBank).findIndex(k => k && k.toLowerCase() === e.key.toLowerCase());
     if (i === -1 || pads[i].style.display === 'none') return;
-    onPad(i);
+    onPad(i, e.timeStamp);
   }, { signal });
 
   const stageEl = document.getElementById('mg-stage');
@@ -814,6 +887,7 @@
   const WIGGLE_PX = 8;   // how far a pad drifts from its spot, in any direction
   const MAX_PAD = 420;   // biggest a pad (and the play circle) can be, in px
   const PAD_FRAC = 0.42; // ...and as a share of the shorter side of the stage: the size the layout tries first, before shrinking to fit
+  const MIN_PAD = tapScreen ? 44 : B.pad * 8;   // the smallest a pad is ever drawn: 44px on touch screens, the least a finger hits reliably
   const MIN_GAP_PX = 6;  // the least space ever left between two pads, even when both drift straight at each other
 
   function setBankText(b, before, after) {   // the bank's title, top left: a link if the bank has one (http or https only), with optional text around it
@@ -840,7 +914,7 @@
   // how tall the ink is (the canvas reports the letter outlines' bounds). Each label then moves, in whole device pixels, so its ink is central.
   // The css reads the result: --mg-gy and --mg-gx on key and pad labels (capitals; down and right are positive), --mg-ty on the pills' lowercase text.
   const PILL_TEXT = '.mg-link, #mg-playgroup p, #mg-wipe-text, #mg-round, #mg-bankdisplay';
-  const glyphSizes = {}, inkShifts = {};   // font size -> what the browser really does at that size; letter + size -> how far its drawn ink sits from the middle of its advance
+  const glyphSizes = {}, inkShifts = {}, countInk = {};   // font size -> what the browser really does at that size; letter + size -> how far its drawn ink sits from the middle of its advance
   let glyphCtx = null, glyphRaster = null;
   function glyphsAt(fs) {
     const id = String(Math.round(fs * 100));
@@ -884,7 +958,7 @@
 
   function centreGlyphs(refont) {
     try {
-      if (refont) { for (const k in glyphSizes) delete glyphSizes[k]; for (const k in inkShifts) delete inkShifts[k]; }   // the real font has arrived: measure again
+      if (refont) { for (const k in glyphSizes) delete glyphSizes[k]; for (const k in inkShifts) delete inkShifts[k]; for (const k in countInk) delete countInk[k]; }   // the real font has arrived: measure again
       const dpr = window.devicePixelRatio || 1, snap = v => (Math.round(v * dpr) / dpr) + 'px';
       const fontPx = (el, pseudo) => parseFloat(getComputedStyle(el, pseudo || null).fontSize);
       const family = getComputedStyle(gameRoot).fontFamily;
@@ -946,9 +1020,9 @@
     const extra = [kb, tp, lk, bar].filter(Boolean);
     const rectsApart = (A, B) => A.x + A.w + slack <= B.x || B.x + B.w + slack <= A.x || A.y + A.h + slack <= B.y || B.y + B.h + slack <= A.y;
 
+    const slotEl = groupEl.querySelector('.mg-msgslot'), gGap = parseFloat(getComputedStyle(groupEl).columnGap) || 12, slotW = slotEl.offsetWidth, slotH = slotEl.offsetHeight;   // measured once, here
     function place(size, force) {                     // try to fit everything at this size
-      playBtn.style.setProperty('--size', size + 'px');
-      const gw = groupEl.offsetWidth, gh = groupEl.offsetHeight;   // play circle + message
+      const gw = size + gGap + slotW, gh = Math.max(size, slotH);   // worked out from the size: no DOM reads inside the search, so no forced layout on every try;   // play circle + message
       let g = null;
       for (let t = 0; t < 400 && !g; t++) {                 // the play circle and its message never cover the central text
         const c = { x: rand(W - gw), y: rand(H - gh), w: gw, h: gh };
@@ -979,14 +1053,15 @@
     if (size) for (let a = 0; a < 40 && !spots; a++) spots = place(size, false);   // a size we already use: try hard before ever shrinking
     if (!spots) {                                                                   // otherwise: the biggest size that fits reliably (5 shuffles in a row)
       const start = size || snap(Math.max(60, Math.min(MAX_PAD, Math.min(W, H) * PAD_FRAC)));
-      for (let sz = start; sz > B.pad * 4 && !spots; sz -= B.pad) {
+      for (let sz = start; sz >= MIN_PAD && !spots; sz -= B.pad) {
         let last = null, allOk = true;
         for (let a = 0; a < 5 && allOk; a++) { last = place(sz, false); allOk = !!last; }
         if (allOk) { spots = last; size = sz; }
       }
-      if (!spots) { size = B.pad * 8; spots = place(size, true); }
+      if (!spots) { size = MIN_PAD; spots = place(size, true); }
     }
     padSizes[sizeKey] = size;
+    playBtn.style.setProperty('--size', size + 'px');
     applyShape(size);
     groupEl.style.left = Math.round(spots.g.x) + 'px'; groupEl.style.top = Math.round(spots.g.y) + 'px';
     setDrift(groupEl);
@@ -1061,31 +1136,36 @@
 
   // ---- the game: idle -> round entry -> play ... -> next round, or back to idle ----
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let pendingRelayout = false;   // the screen changed size under a wipe: lay the pads out again when it clears
 
   const wipeCanvas = document.createElement('canvas'); wipeCanvas.id = 'mg-wipe-canvas'; wipeEl.insertBefore(wipeCanvas, wipeText);
+  let wipeCache = {};   // the wipe's pixel buffer and per-cell timings, kept while the screen size stays the same
   function sweep(from, to) {                       // a dithered dissolve, top to bottom, drawn in coarse steps on a grid of B.wipe px
     const goingIn = to === '0%', ms = calm ? 1 : WIPE_MS;
     wipeText.style.visibility = 'hidden';          // the text only shows once the screen is fully covered
     const c2 = wipeCanvas.getContext && wipeCanvas.getContext('2d');
     if (!c2) return sleep(ms).then(() => { if (goingIn) wipeText.style.visibility = 'visible'; });
     const cols = Math.ceil(wipeEl.clientWidth / B.wipe), rows = Math.ceil(wipeEl.clientHeight / B.wipe);
-    wipeCanvas.width = cols; wipeCanvas.height = rows;
+    if (wipeCanvas.width !== cols || wipeCanvas.height !== rows) { wipeCanvas.width = cols; wipeCanvas.height = rows; }   // (resizing a canvas clears and reallocates it: only when the screen changed)
     const rgb = (/(\d+)\D+(\d+)\D+(\d+)/.exec(getComputedStyle(wipeEl).color) || [0, 0, 0, 0]).slice(1, 4).map(Number);
-    const img = c2.createImageData(cols, rows), px = new Uint32Array(img.data.buffer), solid = new Uint32Array(new Uint8Array([rgb[0], rgb[1], rgb[2], 255]).buffer)[0], frames = calm ? 1 : Math.max(2, Math.round(ms / 45)), R = 0.6;   // R = how soft the dithered edge is
-    const keyIn = new Float32Array(cols * rows), keyOut = new Float32Array(cols * rows);   // per cell: the moment (in sweep time) it switches on / off, from its place on screen and its Bayer threshold
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const i = y * cols + x, xn = (y / rows) * 0.85 + (x / cols) * 0.15, thr = (bayer[y & 3][x & 3] + 0.5) / 16;   // mostly top to bottom, a little left to right
-      keyIn[i] = xn + thr * R; keyOut[i] = xn + (1 - thr) * R;
+    const dims = cols + 'x' + rows, wk = wipeCache.dims === dims ? wipeCache : (wipeCache = { dims, img: c2.createImageData(cols, rows), keyIn: null, keyOut: null }), img = wk.img, px = new Uint32Array(img.data.buffer), solid = new Uint32Array(new Uint8Array([rgb[0], rgb[1], rgb[2], 255]).buffer)[0], frames = calm ? 1 : Math.max(2, Math.round(ms / 45)), R = 0.6;   // R = how soft the dithered edge is
+    if (!wk.keyIn) {   // per cell: the moment (in sweep time) it switches on / off, from its place on screen and its Bayer threshold (worked out once per screen size)
+      const keyIn = wk.keyIn = new Float32Array(cols * rows), keyOut = wk.keyOut = new Float32Array(cols * rows);
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const i = y * cols + x, xn = (y / rows) * 0.85 + (x / cols) * 0.15, thr = (bayer[y & 3][x & 3] + 0.5) / 16;   // mostly top to bottom, a little left to right
+        keyIn[i] = xn + thr * R; keyOut[i] = xn + (1 - thr) * R;
+      }
     }
-    const key = goingIn ? keyIn : keyOut;
+    const key = goingIn ? wk.keyIn : wk.keyOut;
     return new Promise(done => {
-      let f = 0;
+      const t0 = performance.now();
       (function draw() {
+        const f = calm ? frames : Math.min(frames, Math.round((performance.now() - t0) / 45));   // by the clock: a slow screen skips a frame instead of stretching the wipe
         const edge = Math.min(1, f / frames) * (1 + R);
         if (goingIn) for (let i = 0, n = px.length; i < n; i++) px[i] = edge > key[i] ? solid : 0;
         else for (let i = 0, n = px.length; i < n; i++) px[i] = edge < key[i] ? solid : 0;
         c2.putImageData(img, 0, 0);
-        if (f++ >= frames) { if (goingIn) wipeText.style.visibility = 'visible'; done(); } else setTimeout(draw, 45);
+        if (f >= frames) { if (goingIn) wipeText.style.visibility = 'visible'; done(); } else setTimeout(draw, 45);
       })();
     });
   }
@@ -1099,6 +1179,7 @@
     wipeEl.style.display = 'none';
     if (wipeEl.getAnimations) wipeEl.getAnimations().forEach(a => a.cancel());
     afterwards();
+    if (pendingRelayout) { pendingRelayout = false; scatterPads(); }
   }
 
   function setupRound() {                          // round entry, behind the wipe
@@ -1212,22 +1293,26 @@
     setGameRunning(true); setPads(false); setSpin(true);   // the reel turns while the pattern plays
     say('listen…');   // the whole way through, count-in included: the count itself is drawn huge behind the pads
     ensureBank(currentBank).then(() => {
-      const beatMs = 60000 / tempo, c = getCtx();
-      // a one-bar count (1 2 3 4) before the pattern, starting on beat 1 of the metronome's bar, or straight away if the metronome is off
+      const beatS = 60 / tempo, c = getCtx();
+      // a one-bar count (1 2 3 4) before the pattern, starting on beat 1 of the metronome's bar, or straight away if the metronome is off.
+      // Every sound is handed to the audio clock now, at its exact time, so timer jitter on the page can't push the pattern off the metronome.
+      // Only the visuals (count, flashes, 'your turn') ride on timers, nudged by the output latency so they land when the sound is heard.
       const first = metroRunning ? nextDownbeat(c.currentTime + 0.05) : c.currentTime + 0.1;
-      let t = (first - c.currentTime) * 1000;
-      for (let k = 0; k < 4; k++) setTimeout(() => setCount(k + 1), t + k * beatMs);
-      t += 4 * beatMs;
-      setTimeout(() => setCount(0), t);           // the pattern starts here: the count clears
+      const lag = c.outputLatency || c.baseLatency || 0;
+      const at = when => Math.max(0, (when - c.currentTime + lag) * 1000);   // ms from now until `when` is heard
+      for (let k = 0; k < 4; k++) setTimeout(() => setCount(k + 1), at(first + k * beatS));
+      let when = first + 4 * beatS;
+      setTimeout(() => setCount(0), at(when));    // the pattern starts here: the count clears
       melody.forEach((n, k) => {
-        const ms = rhythm[k] * beatMs;
-        setTimeout(() => { tone(n); if (showVisual) flash(n, Math.min(180, ms * 0.5)); }, t);
-        t += ms;
+        const len = rhythm[k] * beatS;
+        tone(n, when);
+        if (showVisual) setTimeout(() => flash(n, Math.min(180, len * 500)), at(when));   // lit for half the note, at most 180ms
+        when += len;
       });
       setTimeout(() => {
         setCount(0); state = 'input'; setPads(true); playBtn.disabled = false; setSpin(false);   // play = hear it again; the reel stops
         say('your turn');
-      }, t);
+      }, at(when));
     });
   }
 
@@ -1252,11 +1337,12 @@
     say(text, 'try again');   // 'wrong note!' or 'wrong rhythm!', then 'try again' after 2 seconds
   }
 
-  function onPad(i) {
+  function eventTime(ts) { const n = performance.now(); return ts > n - 2000 && ts <= n + 50 ? ts : n; }   // the moment of the tap itself, so a busy page can't make you late (if the browser gives it on performance.now's clock)
+  function onPad(i, stamp) {
     if (state === 'playback' || state === 'transition') return;
     tone(i); flash(i);
     if (state !== 'input') return;
-    const now = performance.now();
+    const now = eventTime(stamp);
     if (now < holdUntil) { holdUntil = now + retryGap(); return; }   // still playing on after a slip: wait for a pause, then start again from the top
     if (i !== melody[pos]) return fail('wrong note!');
     if (pos > 0 && JUDGE_RHYTHM) {
@@ -1357,8 +1443,9 @@
     relayoutTimer = setTimeout(() => {
       lastW = stageEl.clientWidth; lastH = stageEl.clientHeight;
       centreGlyphs();   // text sizes can follow the screen's size
-      if (state === 'idle' || state === 'ready') scatterPads();
-    }, 120);
+      if (state === 'transition') pendingRelayout = true;   // behind a wipe: it is laid out again when the wipe clears
+      else scatterPads();                                    // any other state, mid-round included: rotating a phone must never strand a pad off screen (the pattern itself is untouched)
+    }, 100);
   };
   const ro = window.ResizeObserver ? new ResizeObserver(relayout) : null;   // follows the widget's size
   if (ro) ro.observe(stageEl); else window.addEventListener('resize', relayout, { signal });
@@ -1490,7 +1577,9 @@
   const HEAD_F = 125, HEAD_CROP = { x: 9, y: 2, w: 111, h: 121 };   // each frame is 125 cells square: this part of it has the head in it
   const HEAD_VOW = { a: 1, e: 2, i: 3, o: 4, u: 5, y: 3 };
   const HEAD = { bits: null, frames: 0 };
-  (function loadHeadSheet() {
+  let headLoading = false;
+  function ensureHead() {   // the sheet is decoded and read pixel by pixel: not at start-up, but when the browser is idle, or the moment a box opens
+    if (headLoading) return; headLoading = true;
     const im = new Image();
     im.onload = () => {
       const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
@@ -1506,7 +1595,8 @@
       dlgs.forEach(d => { if (d._head && d.open) { headFit(d); if (d._st) showPage(d, d._st.start, true); } });
     };
     im.src = document.getElementById('mg-head-sheet').textContent.trim();
-  })();
+  }
+  (window.requestIdleCallback ? window.requestIdleCallback.bind(window) : f => setTimeout(f, 2500))(ensureHead, { timeout: 5000 });
   function headFit(d) {            // about as wide as a pad, in whole device pixels per dither cell; the box grows to hold it if it has to
     const h = d._head, cs = getComputedStyle(d), C = HEAD_CROP, dpr = window.devicePixelRatio || 1;
     const padL = parseFloat(cs.paddingLeft), padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
@@ -1556,7 +1646,7 @@
   function headStop(d) { if (d._head) clearInterval(d._head.timer); }
 
   function openSheet(d) {                                                                    // the veil dithers over the screen, the box slides up into the bottom third
-    veil.classList.add('mg-on');
+    ensureHead(); veil.classList.add('mg-on');
     if (d.open) { clearTimeout(d._ct); delete d.dataset.closing; d.classList.add('mg-open'); return; }   // reopened mid-slide-down
     delete d.dataset.closing; d.showModal(); d.focus({ preventScroll: true });                // focus the box itself, not the x button
     d._st = Object.assign(tokenize(d.querySelector('.mg-src')), { d, body: d.querySelector('.mg-dlg-body'), more: d.querySelector('.mg-more') });   // fresh each time: the wording depends on the device and on shake
@@ -1608,7 +1698,7 @@
 
   // ---- reveal: where a pad covers the name, the word shows through in the pad's opposite colour ----
   // an off-white pad shows the word in orange; a lit (orange) pad shows it in off-white. Mid-fade, both show in proportion.
-  let alive = true, lastSig = '';
+  let alive = true, lastSig = '', revTimer = 0;
   const nameEl = document.getElementById('mg-name'), beforeBottom = document.getElementById('mg-bottom');
   const makeReveal = id => { const c = nameEl.cloneNode(true); c.id = id; c.setAttribute('aria-hidden', 'true'); nameEl.parentNode.insertBefore(c, beforeBottom); return c; };
   const rev = makeReveal('mg-name-rev'), rev2 = makeReveal('mg-name-rev2');
@@ -1620,13 +1710,18 @@
   function centreCount(txt) {   // draw the numeral small on a canvas, find where its ink really is, and nudge it so that ink sits at the middle of the screen (no font metrics involved, so it behaves the same in every browser)
     countNum.style.transform = 'none';
     const fs = parseFloat(getComputedStyle(countNum).fontSize) || 0, S = 200, W = S * 3, H = S * 3, ox = S, by = S * 2;
-    countCv.width = W; countCv.height = H;
-    const cs = getComputedStyle(countNum);
-    countCtx.font = cs.fontWeight + ' ' + S + 'px ' + cs.fontFamily; countCtx.textBaseline = 'alphabetic'; countCtx.fillStyle = '#000'; countCtx.fillText(txt, ox, by);
-    const px = countCtx.getImageData(0, 0, W, H).data;
-    let x0 = W, x1 = -1, y0 = H, y1 = -1;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 127) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 < 0) return;
+    const cs = getComputedStyle(countNum), ck = txt + '|' + cs.fontFamily + '|' + cs.fontWeight;
+    let ink = countInk[ck];   // where this numeral's ink sits at the reference size: measured once per numeral (a 600x600 pixel scan), not on every count-in beat
+    if (!ink) {
+      countCv.width = W; countCv.height = H;
+      countCtx.font = cs.fontWeight + ' ' + S + 'px ' + cs.fontFamily; countCtx.textBaseline = 'alphabetic'; countCtx.fillStyle = '#000'; countCtx.fillText(txt, ox, by);
+      const px = countCtx.getImageData(0, 0, W, H).data;
+      let a0 = W, a1 = -1, b0 = H, b1 = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 127) { if (x < a0) a0 = x; if (x > a1) a1 = x; if (y < b0) b0 = y; if (y > b1) b1 = y; }
+      if (a1 < 0) return;
+      ink = countInk[ck] = { x0: a0, x1: a1, y0: b0, y1: b1 };
+    }
+    const { x0, x1, y0, y1 } = ink;
     const probe = document.createElement('span'); probe.style.cssText = 'display:inline-block;width:0;height:0;'; countNum.appendChild(probe);   // sits on the text's baseline
     const sr = countNum.getBoundingClientRect(), pr = probe.getBoundingClientRect(), wr = countEl.getBoundingClientRect();
     probe.remove();
@@ -1638,8 +1733,9 @@
   function litness(p) { return p._lvl || 0; }   // 1 lit .. 0 at rest, from the Bayer level the pad is at (the play circle never lights)
   (function updateReveal() {
     if (!alive || !rev.isConnected) return;
-    const ingame = gameRoot.classList.contains('mg-ingame');
-    if (ingame) return requestAnimationFrame(updateReveal);   // the name is hidden during a game: nothing to mask
+    if (document.hidden || gameRoot.classList.contains('mg-ingame') || veil.classList.contains('mg-on')) {   // the name is hidden in a game, and under the veil while a box is open: nothing to mask, so only look now and then
+      revTimer = setTimeout(() => requestAnimationFrame(updateReveal), 150); return;
+    }
     const nr = rev.getBoundingClientRect();
     const k = rev.offsetWidth / nr.width || 1;                 // allows for any scaling around the widget
     const resting = [], lit = [];
@@ -1659,7 +1755,7 @@
     requestAnimationFrame(updateReveal);
   })();
 
-  return function destroy() { alive = false; clearTimeout(relayoutTimer); stopMetro(); ac.abort(); if (ro) ro.disconnect(); try { if (ctx) ctx.close(); } catch (err) {} };
+  return function destroy() { alive = false; clearTimeout(relayoutTimer); clearTimeout(revTimer); stopMetro(); ac.abort(); if (ro) ro.disconnect(); try { if (ctx) ctx.close(); } catch (err) {} };
   }
   // The Code widget may add the html and the script separately, so wait for the game's container.
   var tries = 0;
@@ -1684,4 +1780,3 @@
   })();
 })();
 </script>
-</body>
