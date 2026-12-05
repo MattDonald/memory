@@ -233,8 +233,9 @@
 #memgame button.mg-icon[aria-pressed="false"], #memgame button.mg-icon:disabled, #memgame button.mg-icon[aria-disabled="true"], #mg-keys .mg-key.mg-key-off { -webkit-mask: var(--mg-dim-dither) 0 0 / var(--mg-tile) var(--mg-tile); mask: var(--mg-dim-dither) 0 0 / var(--mg-tile) var(--mg-tile); }
 /* ---- the instagram link: bottom right, outside a game. Plain text and icon, no pill ---- */
 #memgame #mg-ig { position: absolute; right: 1em; bottom: calc(1em + env(safe-area-inset-bottom, 0px)); z-index: 1; display: inline-flex; align-items: center; gap: .1em;
-  color: var(--mg-fg); font-family: var(--mg-font); font-size: var(--mg-size-nav); line-height: 1.2; text-decoration: none; white-space: nowrap; }
-#memgame #mg-ig:hover { text-decoration: underline; }
+  color: var(--mg-fg); font-family: var(--mg-font); font-size: var(--mg-size-nav); line-height: 1.2; text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }   /* underlined like a bank's link */
+#memgame #mg-ig:hover, #memgame #mg-ig:focus-visible { text-decoration-thickness: 2px; }   /* thicker on hover and focus, as a bank's link is */
+#memgame #mg-ig:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #memgame #mg-ig svg { display: block; flex: none; width: var(--mg-icon-size, 35px); height: var(--mg-icon-size, 35px); margin: -8px -.1em -8px 0; }   /* the 35px box overhangs the text line */
 #memgame.mg-ingame #mg-ig { display: none; }
 /* ---- the tap icon: stands in for the keyboard on touch screens, outside a game ---- */
@@ -426,22 +427,6 @@
   // Every bank needs working links: pads play only your samples.
   // ---------------------------------------------------------------------
   const BANKS = [
-    { title: 'dust palace', link: '', bpm: 120, choke: 0, keys: ['a', 's', 'd', 'f', 'g', 'h'],
-      weights: [3, 2, 3, 2, 1, 1], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
-      'https://mattdonald.github.io/memory/808Distort_Kick1.wav',
-      'https://mattdonald.github.io/memory/808Distort_Snare1.wav',
-      'https://mattdonald.github.io/memory/808Distort_Hat1.wav',
-      'https://mattdonald.github.io/memory/808Distort_Clap1.wav',
-      'https://mattdonald.github.io/memory/808Spring_Clap1.wav',
-      'https://mattdonald.github.io/memory/808Spring_Clave1.wav'
-    ]},
-    { title: 'dust', link: '', bpm: 100, keys: ['a', 's', 'd', 'f'],
-      weights: [3, 2, 3, 2], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
-      'https://mattdonald.github.io/memory/808Distort_Kick1.wav',
-      'https://mattdonald.github.io/memory/808Distort_Snare1.wav',
-      'https://mattdonald.github.io/memory/808Spring_Clap1.wav',
-      'https://mattdonald.github.io/memory/808Spring_Clave1.wav'
-    ]},
     { title: 'dustpalace_dp002', link: 'https://shop.dust-palace.com/products/dp002-808', bpm: 120, choke: 0, keys: ['a', 's', 'e', 't', 'h', 'j'],
       weights: [3, 2, 2, 2, 2, 0], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
       'https://mattdonald.github.io/memory/dustpalace_dp002_808/001.wav',
@@ -478,7 +463,7 @@
       'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/005.wav',
       'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/006.wav'
     ]},
-    { title: 'touchloops_keyofblue', link: 'https://touchloops.com/products/neo-soul-keys-key-of-blue', bpm: 60, choke: 1, keys: ['h', 'y', 'w', 'c', 'u'],
+    { title: 'touchloops_keyofblue', link: 'https://touchloops.com/products/neo-soul-keys-key-of-blue', bpm: 60, choke: 1, keys: ['h', 'y', 'w', 'a', 'u'],
       weights: [2, 3, 2, 3, 3], accents: [4, 1, 2, 2], accentChance: [0.9, 0.8, 0.7], files: [
       'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/001.wav',
       'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/002.wav',
