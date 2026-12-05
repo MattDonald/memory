@@ -70,11 +70,12 @@
 #mg-stage { position:relative; flex:1; min-height:0; }
 #mg-pads { position:absolute; inset:0; }
 #mg-top { display:flex; flex-wrap:nowrap; justify-content:space-between; align-items:center; gap:1em; padding:.75em 1em 0; text-align:left; }
-.mg-namewrap { position:absolute; left:50%; top:50%; width:max-content; display:flex; flex-direction:column; align-items:flex-end;
+.mg-namewrap { --mg-tag-gap:calc(.15em - var(--mg-size-h1) * .2);   /* the tagline's distance below the name: the name's line box has empty space under its letters (0.3 of its size), and this pulls the tagline up into it. A bigger .2 is closer, 0 is the old gap */
+  position:absolute; left:50%; top:50%; width:max-content; display:flex; flex-direction:column; align-items:flex-end;
   transform:translate(-50%, -50%); white-space:nowrap; pointer-events:none; }
 .mg-name-text { align-self:stretch; margin:0; font-family:var(--mg-font-name); font-size:var(--mg-size-h1); font-weight:var(--mg-weight-h1); line-height:1.1; text-align:center; }
-.mg-tag { margin:.15em 0 0; font-size:var(--mg-size-h2); font-weight:var(--mg-weight-h2); line-height:1.3; }   /* right edge level with the name */
-.mg-namewrap::before { content:''; display:block; flex:none; font-size:var(--mg-size-h2); height:1.45em; }   /* mirrors the tagline's height above the name, so the name itself stays dead centre at any size */
+.mg-tag { margin:var(--mg-tag-gap) 0 0; font-size:var(--mg-size-h2); font-weight:var(--mg-weight-h2); line-height:1.3; }   /* right edge level with the name */
+.mg-namewrap::before { content:''; display:block; flex:none; font-size:var(--mg-size-h2); height:calc(1.3em + var(--mg-tag-gap)); }   /* mirrors the tagline's height above the name, so the name itself stays dead centre at any size */
 /* two copies of the name sit above the pads; the script masks each to the pads' circles */
 #mg-name-rev { color:var(--mg-pad-lit-fill); z-index:2; }
 #mg-name-rev2 { color:var(--mg-pad-fill); z-index:2; }   /* the inverse: shows through lit pads, so the word is never lost */
