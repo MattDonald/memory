@@ -353,15 +353,15 @@
 <button class="mg-close" aria-label="close">&times;</button>
 <div class="mg-src" hidden>
 <!-- <span class="mg-desk"> shows on desktop only, <span class="mg-tap"> on touch screens only; <span class="mg-shake"> / <span class="mg-noshake"> are touch screens with / without shake-to-cycle. data-fixed keeps the plain cycle icon. -->
-<p><span class="mg-desk">Use your keyboard to play the sample pads</span><span class="mg-tap">Tap the sample pads to play</span> and cycle through sound banks by <span class="mg-desk">clicking <span class="mg-ico" data-from="mg-cycle"></span></span><span class="mg-shake">tapping <span class="mg-ico" data-from="mg-cycle"></span> to allow motion access, then shake to cycle (or just <span class="mg-ico" data-from="mg-cycle" data-fixed></span> if you&#8217;d rather tap)</span><span class="mg-noshake">tapping <span class="mg-ico" data-from="mg-cycle"></span></span>.</p>
+<p><span class="mg-desk">Use your keyboard to play the sample pads</span><span class="mg-tap">Tap the sample pads to play sounds</span> and cycle through sound banks by <span class="mg-desk">clicking <span class="mg-ico" data-from="mg-cycle"></span></span><span class="mg-shake">tapping <span class="mg-ico" data-from="mg-cycle"></span> and shaking your phone</span><span class="mg-noshake">tapping <span class="mg-ico" data-from="mg-cycle"></span></span>.</p>
 <p><span class="mg-desk">Press Space</span><span class="mg-tap">Tap the reel</span> to start the game.</p>
 <p>There are three rounds, each adding more voices and rhythmic complexity.</p>
-<p>Every round opens with as much time as you like to familiarise yourself with the selected sound bank and its pads. But as soon as you <span class="mg-desk">press space</span><span class="mg-tap">tap the reel</span> to start the round, you&#8217;ll be locked in &amp; the next <span class="mg-desk">press</span><span class="mg-tap">tap</span> will count.</p>
+<p>Every round opens with as much time as you like to familiarise yourself with the selected sound bank and its pads. But as soon as you <span class="mg-desk">press space</span><span class="mg-tap">tap the reel</span> to start the round, you&#8217;ll be locked in and the next <span class="mg-desk">press</span><span class="mg-tap">tap</span> will count.</p>
 <p>You&#8217;ll hear and see a count in, then&#8230;</p>
 <p>Listen&#8230;</p>
 <p>Hear the one-bar phrase, then play it back matching both sound and rhythm. Once you&#8217;ve started a round you can replay the phrase as many times as you like but every <span class="mg-desk">press</span><span class="mg-tap">tap</span> will count as gameplay.</p>
 <p>You have three lives. Lose all three and the game ends. Get a round right and you progress. Lives do not reset.</p>
-<p>Aced it? Use <span class="mg-ico" data-from="mg-metro"></span> &amp; turn the click off or use <span class="mg-ico" data-from="mg-visual"></span> to hide the visual cues.</p>
+<p>Aced it? Use <span class="mg-ico" data-from="mg-metro"></span> and turn the click off or use <span class="mg-ico" data-from="mg-visual"></span> to hide the visual cues.</p>
 <p>Bonus: if you like the pattern the game generates for you, download the midi file by using <span class="mg-ico" data-from="mg-midi"></span>.</p>
 </div></dialog>
 </div>
@@ -397,10 +397,10 @@
   //   pads            how many of the bank's pads are in play (a new pad appears as the rounds rise); a bank with fewer samples uses them all
   // ---------------------------------------------------------------------
   const BAR_BEATS = 4;
-  const LEVELS=[
-    {durations:[1,1,0.5],          minNotes:4, maxNotes:5,  pads:4},
-    {durations:[1,1,0.5,0.25],     minNotes:5, maxNotes:7,  pads:5},
-    {durations:[1,1,0.5,0.5,0.25], minNotes:7, maxNotes:10, pads:6}
+  const LEVELS = [
+    { durations: [1, 1, 0.5],            minNotes: 4, maxNotes: 5,  pads: 4 },
+    { durations: [1, 1, 0.5, 0.25],      minNotes: 5, maxNotes: 7,  pads: 5 },
+    { durations: [1, 1, 0.5, 0.5, 0.25], minNotes: 7, maxNotes: 10, pads: 6 }
   ];
 
   // ---------------------------------------------------------------------
@@ -426,57 +426,73 @@
   // Every bank needs working links: pads play only your samples.
   // ---------------------------------------------------------------------
   const BANKS = [
+    { title: 'dust palace', link: '', bpm: 120, choke: 0, keys: ['a', 's', 'd', 'f', 'g', 'h'],
+      weights: [3, 2, 3, 2, 1, 1], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
+      'https://mattdonald.github.io/memory/808Distort_Kick1.wav',
+      'https://mattdonald.github.io/memory/808Distort_Snare1.wav',
+      'https://mattdonald.github.io/memory/808Distort_Hat1.wav',
+      'https://mattdonald.github.io/memory/808Distort_Clap1.wav',
+      'https://mattdonald.github.io/memory/808Spring_Clap1.wav',
+      'https://mattdonald.github.io/memory/808Spring_Clave1.wav'
+    ]},
+    { title: 'dust', link: '', bpm: 100, keys: ['a', 's', 'd', 'f'],
+      weights: [3, 2, 3, 2], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
+      'https://mattdonald.github.io/memory/808Distort_Kick1.wav',
+      'https://mattdonald.github.io/memory/808Distort_Snare1.wav',
+      'https://mattdonald.github.io/memory/808Spring_Clap1.wav',
+      'https://mattdonald.github.io/memory/808Spring_Clave1.wav'
+    ]},
     { title: 'dustpalace_dp002', link: 'https://shop.dust-palace.com/products/dp002-808', bpm: 120, choke: 0, keys: ['a', 's', 'e', 't', 'h', 'j'],
-  weights: [3, 2, 2, 2, 2, 0], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
-  'https://mattdonald.github.io/memory/dustpalace_dp002_808/001.wav',
-  'https://mattdonald.github.io/memory/dustpalace_dp002_808/002.wav',
-  'https://mattdonald.github.io/memory/dustpalace_dp002_808/003.wav',
-  'https://mattdonald.github.io/memory/dustpalace_dp002_808/004.wav',
-  'https://mattdonald.github.io/memory/dustpalace_dp002_808/005.wav',
-  'https://mattdonald.github.io/memory/dustpalace_dp002_808/006.wav'
-]},
-{ title: 'subphatty', link: '', bpm: 100, choke: 0, keys: ['a', 's', 'e', 't', 'u', 'j'],
-  weights: [3, 2, 0, 2, 0, 1], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
-  'https://mattdonald.github.io/memory/subphatty/001.wav',
-  'https://mattdonald.github.io/memory/subphatty/002.wav',
-  'https://mattdonald.github.io/memory/subphatty/003.wav',
-  'https://mattdonald.github.io/memory/subphatty/004.wav',
-  'https://mattdonald.github.io/memory/subphatty/005.wav',
-  'https://mattdonald.github.io/memory/subphatty/006.wav'
-]},
-{ title: 'xln_buttereddead', link: 'https://www.xlnaudio.com/black_friday_free_samples', bpm: 85, choke: 0, keys: ['a', 's', 'e', 't', 'u', 'j'],
-  weights: [3, 2, 3, 2, 0, 2], accents: [0, 2, 3, 2], accentChance: [0.9, 0.8, 0.7], files: [
-  'https://mattdonald.github.io/memory/xln_buttereddead/001.wav',
-  'https://mattdonald.github.io/memory/xln_buttereddead/002.wav',
-  'https://mattdonald.github.io/memory/xln_buttereddead/003.wav',
-  'https://mattdonald.github.io/memory/xln_buttereddead/004.wav',
-  'https://mattdonald.github.io/memory/xln_buttereddead/005.wav',
-  'https://mattdonald.github.io/memory/xln_buttereddead/006.wav'
-]},
-{ title: 'touchloops_keyofblue', link: 'https://touchloops.com/products/neo-soul-keys-key-of-blue', bpm: 70, choke: 1, keys: ['y', 'f', 'a', 'w', 's', 'h'],
-  weights: [3, 3, 3, 2, 2, 3], accents: [0, 1, 4, 5], accentChance: [0.9, 0.8, 0.7], files: [
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/001.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/002.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/003.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/004.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/005.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/006.wav'
-]},
-{ title: 'touchloops_keyofblue', link: 'https://touchloops.com/products/neo-soul-keys-key-of-blue', bpm: 60, choke: 1, keys: ['h', 'y', 'w', 'a', 'u'],
-  weights: [2, 3, 2, 3, 3], accents: [4, 1, 2, 2], accentChance: [0.9, 0.8, 0.7], files: [
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/001.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/002.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/003.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/004.wav',
-  'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/005.wav'
-]},
-{ title: 'circles_deadvol1', link: 'https://www.circlesaudio.com/libraries/dead-vol-1', bpm: 85, choke: 1, keys: ['a', 'w', 's', 'e'],
-  weights: [3, 2, 1, 2], accents: [0, 1, 2, 3], accentChance: [0.9, 0.8, 0.7], files: [
-  'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/001.wav',
-  'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/002.wav',
-  'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/003.wav',
-  'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/004.wav'
-]}
+      weights: [3, 2, 2, 2, 2, 0], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
+      'https://mattdonald.github.io/memory/dustpalace_dp002_808/001.wav',
+      'https://mattdonald.github.io/memory/dustpalace_dp002_808/002.wav',
+      'https://mattdonald.github.io/memory/dustpalace_dp002_808/003.wav',
+      'https://mattdonald.github.io/memory/dustpalace_dp002_808/004.wav',
+      'https://mattdonald.github.io/memory/dustpalace_dp002_808/005.wav',
+      'https://mattdonald.github.io/memory/dustpalace_dp002_808/006.wav'
+    ]},
+    { title: 'subphatty', link: '', bpm: 100, choke: 0, keys: ['a', 's', 'e', 't', 'u', 'j'],
+      weights: [3, 2, 0, 2, 0, 1], accents: [0, 1, 0, 1], accentChance: [0.9, 0.8, 0.7], files: [
+      'https://mattdonald.github.io/memory/subphatty/001.wav',
+      'https://mattdonald.github.io/memory/subphatty/002.wav',
+      'https://mattdonald.github.io/memory/subphatty/003.wav',
+      'https://mattdonald.github.io/memory/subphatty/004.wav',
+      'https://mattdonald.github.io/memory/subphatty/005.wav',
+      'https://mattdonald.github.io/memory/subphatty/006.wav'
+    ]},
+    { title: 'xln_buttereddead', link: 'https://www.xlnaudio.com/black_friday_free_samples', bpm: 85, choke: 0, keys: ['a', 's', 'e', 't', 'u', 'j'],
+      weights: [3, 2, 3, 2, 0, 2], accents: [0, 2, 3, 2], accentChance: [0.9, 0.8, 0.7], files: [
+      'https://mattdonald.github.io/memory/xln_buttereddead/001.wav',
+      'https://mattdonald.github.io/memory/xln_buttereddead/002.wav',
+      'https://mattdonald.github.io/memory/xln_buttereddead/003.wav',
+      'https://mattdonald.github.io/memory/xln_buttereddead/004.wav',
+      'https://mattdonald.github.io/memory/xln_buttereddead/005.wav',
+      'https://mattdonald.github.io/memory/xln_buttereddead/006.wav'
+    ]},
+    { title: 'touchloops_keyofblue', link: 'https://touchloops.com/products/neo-soul-keys-key-of-blue', bpm: 70, choke: 1, keys: ['y', 'f', 'a', 'w', 's', 'h'],
+      weights: [3, 3, 3, 2, 2, 3], accents: [0, 1, 4, 5], accentChance: [0.9, 0.8, 0.7], files: [
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/001.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/002.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/003.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/004.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/005.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_longmoves/006.wav'
+    ]},
+    { title: 'touchloops_keyofblue', link: 'https://touchloops.com/products/neo-soul-keys-key-of-blue', bpm: 60, choke: 1, keys: ['h', 'y', 'w', 'c', 'u'],
+      weights: [2, 3, 2, 3, 3], accents: [4, 1, 2, 2], accentChance: [0.9, 0.8, 0.7], files: [
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/001.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/002.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/003.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/004.wav',
+      'https://mattdonald.github.io/memory/touchloops_keyofblue_houselt/005.wav'
+    ]},
+    { title: 'circles_deadvol1', link: 'https://www.circlesaudio.com/libraries/dead-vol-1', bpm: 85, choke: 1, keys: ['a', 'w', 's', 'e'],
+      weights: [3, 2, 1, 2], accents: [0, 1, 2, 3], accentChance: [0.9, 0.8, 0.7], files: [
+      'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/001.wav',
+      'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/002.wav',
+      'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/003.wav',
+      'https://mattdonald.github.io/memory/circlesdeadvol_ghostedsnarepause/004.wav'
+    ]}
     // , { title: 'bank 3', link: 'https://...', keys: [...], weights: [...], accents: [...], accentChance: 0.8, files: [ ... ] }
   ];
 
