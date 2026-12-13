@@ -393,8 +393,8 @@
 
   // ---------------------------------------------------------------------
   // LEVELS: every round is one bar (4 beats). Rounds cycle level 1, 2, 3, 1, 2, 3...
-  //   durations       allowed note values in beats (1 = 1/4, 0.5 = 1/8, 0.25 = 1/16);
-  //                   list a value more than once to make it more likely
+  //   durations       the note values the level uses, in beats (1 = 1/4, 0.5 = 1/8, 0.25 = 1/16). The smallest one sets how finely notes can be placed
+  //                   in the bar (0.5 = on the beat or halfway, 0.25 = down to sixteenths). How the notes are chosen is set by FEEL below
   //   minNotes / maxNotes   how many notes the bar contains
   //   pads            how many of the bank's pads are in play (a new pad appears as the rounds rise); a bank with fewer samples uses them all
   // ---------------------------------------------------------------------
@@ -404,6 +404,27 @@
     { durations: [1, 1, 0.5, 0.25],      minNotes: 5, maxNotes: 7,  pads: 5 },
     { durations: [1, 1, 0.5, 0.5, 0.25], minNotes: 7, maxNotes: 10, pads: 6 }
   ];
+
+  // ---------------------------------------------------------------------
+  // FEEL: how a bar is written. One config for every bank. A bar is a phrase: first WHERE the notes fall (the rhythm, with rests), then
+  // WHICH pad plays each (the bank's weights and accents still decide that). A number, or a list with one number per level, as with LEVELS.
+  //   The more of these you loosen, the more random the bars get; the more you tighten, the more they sound like a pattern.
+  // ---------------------------------------------------------------------
+  const FEEL = {
+    attract:     { beat1: 5, beat3: 4, beat2and4: 3, eighth: 1.6, sixteenth: 0.7 },   // how much each spot in the bar pulls a note towards it (the beats pull hardest, so rests mostly fall between them)
+    downbeat:    [0.8, 0.6, 0.3],  // chance a bar must have a note on beat 1 (when it doesn't, the bar opens with a rest, which can sound like a pickup)
+    longestGap:  1.5,              // beats: the longest gap between two notes, before the first note, or after the last (the longest silence)
+    minBeatsHit: 2,                // at least this many of the 4 beats carry a note, so the pulse can still be felt
+    syncopation: [1, 2, 3],        // most notes that sit off the beat with nothing on the beat after them (notes that lean over the beat)
+    maxFast:     4,                // most notes in a row at sixteenth-note spacing
+    plain:       0.8,              // chance of throwing away a bar with every note on a beat (four on the floor), which would just be the metronome
+    repeatHalf:  [0.7, 0.6, 0.5],  // chance the second half of the bar echoes the first (same rhythm, mostly the same pads): the "heard it somewhere" part
+    varyEcho:    0.5,              // when it echoes: chance the echo has one note moved (an odd number of notes always adds one)
+    echoPads:    0.75,             // when it echoes: chance each echoed note keeps its pad
+    turnaround:  0.5,              // when it echoes: chance the last note changes pad, like an answer
+    maxDistinct: [3, 4, 5],        // most different pads in one bar
+    reuse:       1.5               // how much likelier a pad already used in this bar is to come back (1 = no preference)
+  };
 
   // ---------------------------------------------------------------------
   // SOUND BANKS: PASTE YOUR LINKS HERE
@@ -683,7 +704,7 @@
   }
 
   let ctx = null;
-  let melody = [], rhythm = [], pos = 0, lastPress = 0, armed = true, holdUntil = 0;
+  let melody = [], rhythm = [], lead = 0, pos = 0, lastPress = 0, armed = true, holdUntil = 0;
   let mistakes = 0, round = 0, showVisual = true;   // pad flashing is on by default
   let state = 'idle';                 // idle | transition | ready | playback | input
   let currentBank = null;             // index into BANKS (null only if no banks are set up)
@@ -806,12 +827,12 @@
 
   function buildMidi(pat) {
     const PPQ = 480, events = [];
-    let tick = 0;
+    let tick = Math.round((pat.lead || 0) * PPQ);   // a bar can open with a rest
     pat.melody.forEach((pad, k) => {
-      const len = Math.round(pat.rhythm[k] * PPQ), note = midiNote(pat.keys[pad], pad);
+      const gap = Math.round(pat.rhythm[k] * PPQ), len = Math.min(gap, PPQ), note = midiNote(pat.keys[pad], pad);   // a note lasts up to a beat; a longer gap is a rest
       events.push({ t: tick, on: 1, b: [0x90, note, 100] });
       events.push({ t: tick + len, on: 0, b: [0x80, note, 0] });
-      tick += len;
+      tick += gap;
     });
     events.sort((a, b) => a.t - b.t || a.on - b.on);              // note-offs before note-ons
     const mpqn = Math.round(60000000 / pat.tempo);
@@ -1264,6 +1285,79 @@
     return (Array.isArray(a) ? a[Math.min(round % LEVELS.length, a.length - 1)] : a) || 0;
   }
 
+  // ---- the phrase writer: where the notes fall, then which pad plays each ----
+  const HALF = BAR_BEATS / 2;
+  function perLevel(v) { return Array.isArray(v) ? v[Math.min(round % LEVELS.length, v.length - 1)] : v; }
+  function spots(grid, from, to) { const out = []; for (let b = from; b < to - 1e-9; b += grid) out.push(b); return out; }
+  function pull(b) {   // how much position b (in beats) attracts a note
+    if (b === 0) return FEEL.attract.beat1;
+    if (b === HALF) return FEEL.attract.beat3;
+    if (Number.isInteger(b)) return FEEL.attract.beat2and4;
+    return Number.isInteger(b * 2) ? FEEL.attract.eighth : FEEL.attract.sixteenth;
+  }
+  function pickSpots(list, n) {   // n different positions, chosen in proportion to their pull (weighted sampling without replacement)
+    return list.map(b => ({ b, k: Math.pow(Math.random(), 1 / pull(b)) }))
+               .sort((x, y) => y.k - x.k).slice(0, n).map(x => x.b).sort((x, y) => x - y);
+  }
+  function phraseOK(on) {   // the rules that keep a bar sounding like music rather than noise
+    const gaps = [on[0]];
+    for (let i = 1; i < on.length; i++) gaps.push(on[i] - on[i - 1]);
+    gaps.push(BAR_BEATS - on[on.length - 1]);
+    if (!on.includes(0) && Math.random() < perLevel(FEEL.downbeat)) return false;                    // mostly start on the one
+    if (Math.max(...gaps) > FEEL.longestGap + 1e-9) return false;                                  // no long silences
+    if ([0, 1, 2, 3].filter(b => on.includes(b)).length < FEEL.minBeatsHit) return false;           // the pulse can be felt
+    if (on.filter(b => !Number.isInteger(b) && !on.includes(Math.ceil(b))).length > perLevel(FEEL.syncopation)) return false;   // not too much leaning
+    let run = 1;
+    for (let i = 1; i < on.length; i++) { run = on[i] - on[i - 1] <= 0.25 + 1e-9 ? run + 1 : 1; if (run > FEEL.maxFast) return false; }
+    if (on.every(Number.isInteger) && Math.random() < FEEL.plain) return false;                      // not just a metronome
+    return true;
+  }
+  function makePhrase(lv) {   // { onsets: where each note starts, in beats; echo: the second half answers the first }
+    const grid = Math.min(...lv.durations), all = spots(grid, 0, BAR_BEATS), half = spots(grid, 0, HALF);
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const n = lv.minNotes + Math.floor(Math.random() * (lv.maxNotes - lv.minNotes + 1));
+      let on, echo = false;
+      if (n >= 4 && Math.random() < perLevel(FEEL.repeatHalf)) {
+        const a = pickSpots(half, Math.floor(n / 2)), b = a.map(x => x + HALF);
+        const free = () => half.map(x => x + HALF).filter(x => !b.includes(x));
+        if (n % 2) b.push(...pickSpots(free(), 1));
+        else if (Math.random() < FEEL.varyEcho && b.length > 1) {
+          const movable = b.filter(x => x !== HALF);                // the second half's first beat stays
+          if (movable.length) { b.splice(b.indexOf(movable[Math.floor(Math.random() * movable.length)]), 1); b.push(...pickSpots(free(), 1)); }
+        }
+        on = a.concat(b).sort((x, y) => x - y); echo = true;
+      } else on = pickSpots(all, n);
+      if (phraseOK(on)) return { onsets: on, echo };
+    }
+    let t = 0;   // (couldn't write one that passes: fall back to the plain random bar)
+    return { onsets: makeRhythm(lv).map(d => { const b = t; t += d; return b; }), echo: false };
+  }
+  function pickPhrasePad(weights, soFar, used, maxDistinct) {   // the bank's weights, leaning towards pads already in this bar, and capped on how many different ones
+    let w = weights.map((v, i) => used.has(i) ? v * FEEL.reuse : v);
+    if (used.size >= maxDistinct) { const capped = w.map((v, i) => used.has(i) ? v : 0); if (capped.some(v => v > 0)) w = capped; }
+    return pickPad(w, soFar, 2);
+  }
+  function makeBar(lv, count, weights, accents, chance) {
+    const { onsets, echo } = makePhrase(lv);
+    const rhythm = onsets.map((b, k) => (k + 1 < onsets.length ? onsets[k + 1] : BAR_BEATS) - b);   // gap to the next note: a rest after a note is part of its gap
+    const melody = [], used = new Set(), firstHalf = new Map(), maxDistinct = perLevel(FEEL.maxDistinct);
+    onsets.forEach(b => {
+      let pad = null;
+      if (echo && b >= HALF && firstHalf.has(b - HALF) && Math.random() < FEEL.echoPads) pad = firstHalf.get(b - HALF);   // the echo
+      if (pad === null) {
+        const accent = Number.isInteger(b) ? accents[b % BAR_BEATS] : null;   // accents sit on whole beats only
+        pad = Number.isInteger(accent) && accent < count && Math.random() < chance ? accent : pickPhrasePad(weights, melody, used, maxDistinct);
+      }
+      if (b < HALF) firstHalf.set(b, pad);
+      melody.push(pad); used.add(pad);
+    });
+    if (echo && melody.length > 1 && Math.random() < FEEL.turnaround) {   // the answer ends differently
+      const k = melody.length - 1, was = melody[k];
+      for (let t = 0; t < 10 && melody[k] === was; t++) melody[k] = pickPhrasePad(weights, melody.slice(0, k), used, maxDistinct);
+    }
+    return { melody, rhythm, lead: onsets[0] };
+  }
+
   function newMelody() {
     const oldTempo = tempo;
     currentBank = pickBank();   // new round, new random bank
@@ -1272,13 +1366,7 @@
     const lv = LEVELS[round % LEVELS.length], bank = currentBank !== null ? BANKS[currentBank] : null;
     const count = Math.max(1, bank ? Math.min(lv.pads, bank.files.length) : lv.pads);   // pads in play this round
     const weights = padWeights(bank, count), accents = (bank && bank.accents) || [], chance = accentChance(bank);
-    rhythm = makeRhythm(lv); melody = [];
-    let beat = 0;               // position in the bar, so accents land on beats
-    rhythm.forEach(d => {
-      const accent = Number.isInteger(beat) ? accents[beat % BAR_BEATS] : null;   // accents sit on whole beats only
-      melody.push(Number.isInteger(accent) && accent < count && Math.random() < chance ? accent : pickPad(weights, melody, 2));
-      beat += d;
-    });
+    ({ melody, rhythm, lead } = makeBar(lv, count, weights, accents, chance));   // lead = the rest before the first note
     // once there are more pads than the first round's, make sure the newest one is used at least once (unless its weight is 0)
     const newest = count - 1;
     if (count > LEVELS[0].pads && weights[newest] > 0 && !melody.includes(newest)) {
@@ -1291,7 +1379,7 @@
 
   function playMelody(replay) {   // replay = hear the same melody again mid-round
     exportPattern = {             // remember what's being played, for 'generate midi'
-      melody: melody.slice(), rhythm: rhythm.slice(),
+      melody: melody.slice(), rhythm: rhythm.slice(), lead,
       keys: keysFor(currentBank).slice(), tempo
     };
     midiBtn.disabled = false;
@@ -1308,7 +1396,8 @@
       const at = when => Math.max(0, (when - c.currentTime + lag) * 1000);   // ms from now until `when` is heard
       for (let k = 0; k < 4; k++) setTimeout(() => setCount(k + 1), at(first + k * beatS));
       let when = first + 4 * beatS;
-      setTimeout(() => setCount(0), at(when));    // the pattern starts here: the count clears
+      setTimeout(() => setCount(0), at(when));    // the bar starts here: the count clears
+      when += lead * beatS;                        // (a bar can open with a rest)
       melody.forEach((n, k) => {
         const len = rhythm[k] * beatS;
         tone(n, when);
